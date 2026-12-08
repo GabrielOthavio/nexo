@@ -115,7 +115,7 @@ def historico_da_auditoria(usuario, auditoria, limite=100):
     return (
         visivel
         .filter(_filtro_por_uuids(auditorias, etapas, achados))
-        .order_by('-data_hora_alteracao')[:limite]
+        .order_by('-data_hora_alteracao', '-id')[:limite]
     )
 
 

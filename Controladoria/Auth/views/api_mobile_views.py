@@ -461,7 +461,7 @@ def api_mobile_editar_etapa(request, id_unico):
         ultimo_historico = (
             HistoricoAlteracoes.objects
             .filter(tipo_objeto='Etapa', uuid_objeto=etapa.id_unico)
-            .order_by('-data_hora_alteracao')
+            .order_by('-data_hora_alteracao', '-id')
             .first()
         )
         usuario_atual = ultimo_historico.usuario if ultimo_historico else None

@@ -4,6 +4,7 @@ from django.views.decorators.http import require_GET
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Max, Q
 from django.utils import timezone
+from ..decorators import requer_permissao
 
 
 @login_required(login_url='Auth:login')
@@ -55,7 +56,7 @@ def api_historico(request):
         limit = max(1, min(int(request.GET.get('limit', 20)), 100))
     except (ValueError, TypeError):
         limit = 20
-    qs = qs.order_by('-data_hora_alteracao')[:limit]
+    qs = qs.order_by('-data_hora_alteracao', '-id')[:limit]
     results = [
         {
             'id':               str(h.id_unico),
@@ -74,10 +75,11 @@ def api_historico(request):
 
 
 @login_required(login_url='Auth:login')
+@requer_permissao('auditorias', 'ver')
 @require_GET
 def api_auditorias(request):
-    from ..models import Auditoria
-    qs = Auditoria.objects.all().order_by('-data_criacao')[:50]
+    from .crud_Auditoria_views import auditorias_visiveis
+    qs = auditorias_visiveis(request.user).order_by('-data_criacao')[:50]
     results = [
         {
             'id':            str(a.id_unico),

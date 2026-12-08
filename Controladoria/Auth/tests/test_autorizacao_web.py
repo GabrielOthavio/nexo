@@ -12,7 +12,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from ..models import Acao, Auditoria, TipoAcao
-from .base import PERM_TOTAL, criar_etapa, criar_perfil, criar_usuario, hasher_rapido
+from .base import PERM_SO_VER, PERM_TOTAL, criar_etapa, criar_perfil, criar_usuario, hasher_rapido
 
 
 @hasher_rapido
@@ -28,12 +28,15 @@ class AcessoAuditoriaAlheiaTest(TestCase):
     def setUp(self):
         # Sem 'usuarios' no perfil: é auditor, não chefia.
         self.perfil_auditor = criar_perfil('Auditor teste', {'auditorias': PERM_TOTAL})
-        # Com 'usuarios.ver': é chefia, e chefia alcança qualquer auditoria.
-        self.perfil_chefia = criar_perfil('Chefia teste', {'auditorias': PERM_TOTAL, 'usuarios': PERM_TOTAL})
+        # Com 'auditorias_todas.ver': é chefia, e chefia alcança qualquer auditoria.
+        self.perfil_chefia = criar_perfil('Chefia teste', {'auditorias': PERM_TOTAL, 'auditorias_todas': PERM_SO_VER, 'usuarios': PERM_TOTAL})
+        # Gerencia usuários, mas não recebeu a visão de todas as equipes.
+        self.perfil_rh = criar_perfil('RH teste', {'auditorias': PERM_TOTAL, 'usuarios': PERM_TOTAL})
 
         self.dono = criar_usuario('dono', self.perfil_auditor, senha=self.SENHA)
         self.intruso = criar_usuario('intruso', self.perfil_auditor, senha=self.SENHA)
         self.chefe = criar_usuario('chefe', self.perfil_chefia, senha=self.SENHA)
+        self.rh = criar_usuario('rh', self.perfil_rh, senha=self.SENHA)
 
         self.auditoria = Auditoria.objects.create(
             nome_auditoria='Auditoria da outra equipe', status='EM_ANDAMENTO', orgao='SEFAZ')
@@ -101,6 +104,14 @@ class AcessoAuditoriaAlheiaTest(TestCase):
         self.entrar(self.chefe)
         for nome in ('gerenciar_auditoria', 'editar_auditoria', 'excluir_auditoria'):
             self.assertEqual(self.client.get(self.url(nome)).status_code, 200, nome)
+
+    def test_ver_usuarios_nao_da_acesso_a_auditoria_de_outra_equipe(self):
+        # Regressão: antes, usuarios.ver valia como 'ver todas as auditorias'.
+        self.entrar(self.rh)
+        for nome in ('gerenciar_auditoria', 'editar_auditoria', 'excluir_auditoria'):
+            resp = self.client.get(self.url(nome))
+            self.assertRedirects(resp, reverse('Auth:lista_auditorias'), fetch_redirect_response=False, msg_prefix=nome)
+        self.assertTrue(Auditoria.objects.filter(pk=self.auditoria.pk).exists())
 
 
 @hasher_rapido
@@ -199,3 +210,53 @@ class ByteNuloTest(TestCase):
     def test_busca_normal_continua_funcionando(self):
         resp = self.client.get(reverse('Auth:lista_acoes'), {'q': 'contrato 100%'})
         self.assertEqual(resp.status_code, 200)
+
+
+@hasher_rapido
+class ListagemSoMostraAuditoriasDaEquipeTest(TestCase):
+    """
+    Quem não está na equipe nem tem "Auditorias de todas as equipes" não deve
+    sequer ver nome, órgão e status da auditoria — nem na lista, nem na API
+    que alimenta o dashboard.
+    """
+    SENHA = 'senha-forte-123'
+
+    def setUp(self):
+        perfil_auditor = criar_perfil('Auditor lista', {'auditorias': PERM_TOTAL})
+        perfil_chefia = criar_perfil('Chefia lista', {'auditorias': PERM_TOTAL, 'auditorias_todas': PERM_SO_VER})
+        self.dono = criar_usuario('dono_l', perfil_auditor, senha=self.SENHA)
+        self.intruso = criar_usuario('intruso_l', perfil_auditor, senha=self.SENHA)
+        self.chefe = criar_usuario('chefe_l', perfil_chefia, senha=self.SENHA)
+        self.da_equipe = Auditoria.objects.create(nome_auditoria='Auditoria da equipe X', status='PLANEJADA', orgao='SEFAZ')
+        self.da_equipe.usuarios_envolvidos.set([self.dono])
+        self.propria = Auditoria.objects.create(nome_auditoria='Auditoria do intruso', status='PLANEJADA', orgao='SESAU')
+        self.propria.usuarios_envolvidos.set([self.intruso])
+
+    def nomes_na_lista(self, usuario):
+        self.client.force_login(usuario)
+        resp = self.client.get(reverse('Auth:lista_auditorias'))
+        self.assertEqual(resp.status_code, 200)
+        return resp.content.decode()
+
+    def nomes_na_api(self, usuario):
+        self.client.force_login(usuario)
+        return {r['nome'] for r in self.client.get(reverse('Auth:api_auditorias')).json()['results']}
+
+    def test_fora_da_equipe_nao_ve_na_lista(self):
+        html = self.nomes_na_lista(self.intruso)
+        self.assertNotIn('Auditoria da equipe X', html)
+        self.assertIn('Auditoria do intruso', html)
+
+    def test_fora_da_equipe_nao_ve_na_api(self):
+        self.assertEqual(self.nomes_na_api(self.intruso), {'Auditoria do intruso'})
+
+    def test_contagem_das_abas_tambem_e_filtrada(self):
+        self.client.force_login(self.intruso)
+        resp = self.client.get(reverse('Auth:lista_auditorias'))
+        self.assertEqual(resp.context['tab_counts']['total'], 1)
+
+    def test_chefia_ve_todas(self):
+        html = self.nomes_na_lista(self.chefe)
+        self.assertIn('Auditoria da equipe X', html)
+        self.assertIn('Auditoria do intruso', html)
+        self.assertEqual(self.nomes_na_api(self.chefe), {'Auditoria da equipe X', 'Auditoria do intruso'})

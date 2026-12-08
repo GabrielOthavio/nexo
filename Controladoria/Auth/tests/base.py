@@ -110,7 +110,7 @@ class BaseMobileApiTest(TestCase):
     """
 
     def setUp(self):
-        self.perfil_chefe = criar_perfil('Chefe teste', {t: PERM_TOTAL for t in ('dashboard', 'auditorias', 'usuarios')})
+        self.perfil_chefe = criar_perfil('Chefe teste', {t: PERM_TOTAL for t in ('dashboard', 'auditorias', 'auditorias_todas', 'usuarios')})
         self.perfil_auditor = criar_perfil('Auditor teste', {'auditorias': PERM_TOTAL}, parent=self.perfil_chefe)
         self.perfil_leitor = criar_perfil('Leitor teste', {'auditorias': PERM_SO_VER}, parent=self.perfil_chefe)
         self.perfil_editor = criar_perfil('Editor teste', {'auditorias': (True, True, True, False)}, parent=self.perfil_chefe)

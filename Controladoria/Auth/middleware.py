@@ -71,3 +71,37 @@ class RejeitaByteNuloMiddleware:
         if self._tem_nulo(request.GET) or (request.method == 'POST' and self._tem_nulo(request.POST)):
             return HttpResponseBadRequest('Parâmetro inválido.')
         return self.get_response(request)
+
+
+class NaoEncontradoVoltaAoDashboardMiddleware:
+    """
+    Página inexistente aberta pelo navegador (UUID que não existe, rota
+    digitada errada, registro de outra equipe) leva de volta ao dashboard com
+    um aviso, em vez de mostrar a página de erro 404, que com DEBUG=True ainda
+    lista todas as rotas do sistema.
+
+    Só se aplica a GET/HEAD de páginas: a API (/api/...) e o admin continuam
+    respondendo 404, que é o contrato com o app de campo e com os testes. A
+    mensagem é a mesma para "não existe" e "não é seu", para não revelar
+    quais identificadores existem.
+    """
+
+    PREFIXOS_IGNORADOS = ('/api/', '/admin/', '/static/', '/media/')
+    MENSAGEM = 'O registro solicitado não foi encontrado ou não está disponível para você.'
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if (
+            response.status_code == 404
+            and request.method in ('GET', 'HEAD')
+            and not request.path.startswith(self.PREFIXOS_IGNORADOS)
+        ):
+            from django.contrib import messages
+            from django.shortcuts import redirect
+            if hasattr(request, '_messages'):
+                messages.warning(request, self.MENSAGEM)
+            return redirect('Auth:dashboard')
+        return response

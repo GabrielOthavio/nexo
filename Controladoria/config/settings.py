@@ -36,6 +36,8 @@ MIDDLEWARE = [
     'Auth.middleware.CurrentUserMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Depois do MessageMiddleware: o aviso precisa ser gravado antes de ele salvar a sessão.
+    'Auth.middleware.NaoEncontradoVoltaAoDashboardMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'

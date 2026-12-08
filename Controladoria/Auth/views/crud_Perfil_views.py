@@ -8,7 +8,7 @@ from ..models import Perfil, PerfilPermissao, TELA_CHOICES
 
 _SECOES = [
     ('Visão Geral',   ['dashboard']),
-    ('Operacional',   ['acoes', 'indices', 'auditorias', 'matrizes', 'entidades']),
+    ('Operacional',   ['acoes', 'indices', 'auditorias', 'auditorias_todas', 'matrizes', 'entidades']),
     ('Configuração',  ['tipos_acao', 'tipos_indice', 'grupos_indice']),
     ('Administração', ['usuarios', 'perfis']),
 ]

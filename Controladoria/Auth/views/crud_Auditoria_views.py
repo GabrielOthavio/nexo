@@ -18,7 +18,7 @@ def lista_auditorias(request):
     status_filter = request.GET.get('status', '')
 
     qs_base = (
-        Auditoria.objects
+        auditorias_visiveis(request.user)
         .prefetch_related('usuarios_envolvidos')
         .annotate(total_achados=Count('etapas_list__achados', distinct=True))
     )
@@ -160,19 +160,38 @@ def _envolvido_na_auditoria(auditoria, usuario):
     return auditoria.usuarios_envolvidos.filter(pk=usuario.pk).exists()
 
 
+def auditorias_visiveis(usuario):
+    """
+    As auditorias que o usuário pode ver listadas: todas, para quem tem
+    "Auditorias de todas as equipes"; para os demais, só aquelas em que está
+    na equipe. Mesma regra de _pode_acessar_auditoria, aplicada à listagem,
+    para que ninguém veja nome, órgão e status de auditoria que não pode abrir.
+    """
+    if usuario.tem_permissao('auditorias_todas', 'ver'):
+        return Auditoria.objects.all()
+    return Auditoria.objects.filter(usuarios_envolvidos=usuario)
+
+
 def _pode_acessar_auditoria(auditoria, usuario):
     """
-    Regra ÚNICA de acesso a uma Auditoria específica: chefia (quem enxerga
-    usuários) alcança qualquer uma; os demais, só aquelas em que estão na
-    equipe. Ter `auditorias.editar` no perfil diz o QUE a pessoa pode fazer,
-    nunca EM QUAL auditoria — esta função é que responde a segunda pergunta.
+    Regra ÚNICA de acesso a uma Auditoria específica: quem tem a permissão
+    "Auditorias de todas as equipes" alcança qualquer uma; os demais, só
+    aquelas em que estão na equipe. Ter `auditorias.editar` no perfil diz o
+    QUE a pessoa pode fazer, nunca EM QUAL auditoria — esta função é que
+    responde a segunda pergunta.
 
     Existe como função própria porque a regra estava escrita à mão só na aba
     de histórico, e as views de Auditoria (editar/excluir/gerenciar) ficaram
     sem ela: qualquer auditor conseguia alterar e até APAGAR a auditoria de
     outra equipe, com etapas e achados em cascata.
+
+    Antes, "alcança qualquer uma" era decidido por `usuarios.ver`: a permissão
+    de ver a tela de usuários valia, sem ninguém pretender, como permissão de
+    ver as auditorias de todas as equipes. A migration 0020 deu a permissão
+    nova a quem tinha `usuarios.ver`, para ninguém perder acesso na troca.
     """
-    return usuario.tem_permissao('usuarios', 'ver') or _envolvido_na_auditoria(auditoria, usuario)
+    return (usuario.tem_permissao('auditorias_todas', 'ver')
+            or _envolvido_na_auditoria(auditoria, usuario))
 
 
 def _bloqueio_auditoria_alheia(request, auditoria):

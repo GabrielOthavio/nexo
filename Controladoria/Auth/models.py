@@ -28,6 +28,9 @@ TELA_CHOICES = [
     ('tipos_indice',  'Tipos de Índice'),
     ('grupos_indice', 'Grupos de Índice'),
     ('auditorias',    'Auditorias'),
+    # Só "Ver" tem efeito: abre auditorias de qualquer equipe, não apenas
+    # aquelas em que o usuário está envolvido (ver _pode_acessar_auditoria).
+    ('auditorias_todas', 'Auditorias de todas as equipes'),
     ('matrizes',      'Matrizes de Auditoria'),
     ('entidades',     'Entidades de Auditoria'),
     ('usuarios',      'Usuários'),

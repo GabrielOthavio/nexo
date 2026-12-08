@@ -131,3 +131,18 @@ class ProfundidadeTest(TestCase):
         a.parent = a
         a.save()
         self.assertEqual(a.profundidade(), 0)
+
+
+class FormularioDePerfilCobreTodasAsTelasTest(TestCase):
+    """
+    O formulário de perfis lista os módulos por seção (_SECOES). Uma tela que
+    exista em TELA_CHOICES mas não esteja em nenhuma seção não aparece na tela
+    e, pior, é zerada a cada "Salvar Perfil", porque o POST não a envia.
+    """
+
+    def test_toda_tela_aparece_em_alguma_secao(self):
+        from ..models import TELA_CHOICES
+        from ..views.crud_Perfil_views import _SECOES
+        nas_secoes = {c for _, codigos in _SECOES for c in codigos}
+        faltando = [c for c, _ in TELA_CHOICES if c not in nas_secoes]
+        self.assertEqual(faltando, [], 'telas fora do formulário de perfis')
